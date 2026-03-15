@@ -1,87 +1,83 @@
 ---
 name: oc-self-backup
-version: 1.0.0
-description: "OpenClaw 自我备份技能 - 完整备份和还原 OpenClaw 配置、对话、记忆、技能。触发词：备份、还原、backup、restore、自我备份。确保全新环境恢复不丢失对话、记忆、技能。"
-author: Luna
+version: 1.1.0
+description: "OpenClaw instance backup and restore. Use when user mentions backup, restore, 备份, 还原, migration, 迁移, or wants to preserve their OpenClaw data including conversations, memory, skills, and credentials before updates, reinstalls, or moving to a new machine. Also triggers on '自我备份', '备份一下', '执行备份'."
 ---
 
 # OpenClaw Self Backup
 
-完整备份和还原 OpenClaw 实例，确保全新环境恢复时不丢失：
-- **对话历史** - 所有会话记录
-- **记忆系统** - 长期记忆、每日笔记、内存数据库
-- **技能** - 自定义技能和已安装技能
-- **配置** - 身份认证、API凭证、定时任务
+完整备份和还原 OpenClaw 实例，确保全新环境恢复时不丢失对话、记忆、技能、配置。
 
-## 使用方式
+## 触发场景
 
-### 主动备份
-对 Luna 说：
-- 「执行备份」
-- 「自我备份」
-- 「备份一下」
+- 用户说「备份」「备份一下」「执行备份」「自我备份」
+- 用户说「还原」「还原备份」
+- 用户要换电脑、重装系统、迁移数据
+- 收到 `backup:auto` 系统事件（自动备份）
+
+## 快速使用
+
+### 执行备份
+```
+~/.openclaw/workspace/skills/oc-self-backup/scripts/backup.sh
+```
+
+### 列出备份
+```
+~/.openclaw/workspace/skills/oc-self-backup/scripts/restore.sh --list
+```
 
 ### 还原备份
 ```bash
-# 列出可用备份
-~/.openclaw/workspace/skills/oc-self-backup/scripts/restore.sh --list
+# 仅核心数据（配置、记忆、技能）
+restore.sh <备份文件>
 
-# 还原备份（仅核心数据）
-~/.openclaw/workspace/skills/oc-self-backup/scripts/restore.sh <备份文件>
-
-# 还原备份（包含谨慎数据：对话历史等）
-~/.openclaw/workspace/skills/oc-self-backup/scripts/restore.sh --include-caution <备份文件>
+# 包含对话历史
+restore.sh --include-caution <备份文件>
 ```
 
 ## 备份内容
 
-### 核心数据（必须备份、必须还原）
-| 内容 | 位置 | 说明 |
-|------|------|------|
-| 主配置 | `openclaw.json` | Gateway 配置 |
-| 工作区 | `workspace/` | 记忆、技能、配置文件 |
-| 已安装技能 | `~/.agents/skills/` | 所有自定义技能 |
-| 身份认证 | `identity/` | Agent 身份信息 |
-| API凭证 | `credentials/` | 渠道凭证、API密钥 |
-| 定时任务 | `cron/jobs.json` | Cron 任务定义 |
-| EvoMap节点 | `workspace/.evomap_node_id` | 节点标识 |
+数据分三类，详见 `references/data-classification.md`：
 
-### 谨慎数据（版本相关，可选还原）
-| 内容 | 位置 | 风险 |
-|------|------|------|
-| 对话历史 | `agents/main/sessions/` | ⚠️ 版本不兼容可能无法读取 |
-| 内存数据库 | `memory/main.sqlite` | ⚠️ SQLite 结构可能变化 |
-| 配对设备 | `devices/paired.json` | ⚠️ 跨机器可能失效 |
-| 子Agent记录 | `subagents/` | ⚠️ 版本相关 |
-
-### 排除数据（不备份）
-| 内容 | 原因 |
-|------|------|
-| `extensions/` | 插件版本强相关，需重新安装 |
-| `completions/` | 自动生成 |
-| `logs/` | 临时日志 |
-| `browser/` | 浏览器缓存 |
-| `canvas/` | 临时数据 |
-| `delivery-queue/` | 消息队列临时数据 |
-| ClawdHub技能 | 可通过 `clawhub install` 重新安装 |
+- **核心数据**：配置、记忆、技能、凭证 → 默认备份/还原
+- **谨慎数据**：对话历史、设备配对 → 需要 `--include-caution`
+- **排除数据**：插件、ClawdHub技能 → 需重新安装
 
 ## 备份位置
 
-`~/backup/openclaw_bak/<Agent昵称>_<时间戳>_<版本号>.zip`
+```
+~/backup/openclaw_bak/<Agent昵称>_<时间戳>_<版本号>.zip
+```
 
 ## 保留策略
 
-- **同版本**: 保留最近 36 小时
-- **跨版本**: 保留每个版本的最后一个备份
-- **同小时内**: 新备份覆盖旧备份
+- 同版本：保留最近 36 小时
+- 跨版本：保留每个版本最后一个备份
+- 同小时内：新备份覆盖旧备份
 
-## 系统事件
+## 系统事件处理
 
-当收到 `backup:auto` 系统事件时，自动执行备份。
+当收到 `backup:auto` 事件时：
+
+```bash
+~/.openclaw/workspace/skills/oc-self-backup/scripts/backup.sh
+```
+
+执行后汇报结果。
+
+## 全新环境还原流程
+
+1. 安装 OpenClaw：`npm install -g openclaw`
+2. 安装此技能：复制到 `~/.openclaw/workspace/skills/oc-self-backup/`
+3. 复制备份文件到 `~/backup/openclaw_bak/`
+4. 执行还原：`scripts/restore.sh <备份文件>`
+5. 重装插件和 ClawdHub 技能
+
+详细步骤见 `references/restore.md`。
 
 ## 注意事项
 
-1. **版本匹配**: 优先还原与当前版本一致的备份
-2. **对话恢复**: 需要使用 `--include-caution` 参数
-3. **插件**: 需要重新安装 (`openclaw install <plugin>`)
-4. **ClawdHub技能**: 需要重新安装 (`clawhub install <skill>`)
+1. **版本匹配**：优先还原与当前版本一致的备份
+2. **对话恢复**：需要 `--include-caution` 参数
+3. **插件/技能**：需要重新安装

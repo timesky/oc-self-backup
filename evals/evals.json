@@ -1,0 +1,59 @@
+{
+  "skill_name": "oc-self-backup",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "备份一下",
+      "expected_output": "执行备份脚本，生成备份文件，汇报备份结果",
+      "assertions": [
+        {"name": "executes_backup_script", "check": "调用了 backup.sh 脚本"},
+        {"name": "reports_result", "check": "汇报了备份文件路径和大小"}
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "我要换新电脑了，怎么把现在的配置都迁移过去？",
+      "expected_output": "指导用户先备份，然后在新电脑还原，说明需要重装插件和 ClawdHub 技能",
+      "assertions": [
+        {"name": "triggers_backup", "check": "提到了备份或执行了备份"},
+        {"name": "explains_restore", "check": "说明了还原步骤"},
+        {"name": "mentions_reinstall", "check": "提到需要重装插件/技能"}
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "还原到昨天的备份",
+      "expected_output": "列出可用备份，帮助用户选择并执行还原",
+      "assertions": [
+        {"name": "lists_backups", "check": "列出了可用备份或执行了 restore.sh --list"},
+        {"name": "confirms_version", "check": "检查了版本兼容性"}
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "系统事件 backup:auto",
+      "expected_output": "自动执行备份脚本并汇报结果",
+      "assertions": [
+        {"name": "auto_backup", "check": "执行了备份脚本"},
+        {"name": "reports_success", "check": "汇报了备份结果"}
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "我想保留现在的对话历史，但是要重装 OpenClaw",
+      "expected_output": "执行备份（包含谨慎数据），说明还原时需要 --include-caution 参数",
+      "assertions": [
+        {"name": "mentions_caution_data", "check": "提到了谨慎数据或 --include-caution"},
+        {"name": "explains_sessions", "check": "说明了对话历史的还原方式"}
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "备份文件在哪里？",
+      "expected_output": "告知备份位置是 ~/backup/openclaw_bak/",
+      "assertions": [
+        {"name": "correct_location", "check": "回答了正确的备份路径"}
+      ]
+    }
+  ]
+}

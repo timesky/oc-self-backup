@@ -42,10 +42,10 @@ clawhub install oc-self-backup
 
 ```bash
 # 还原核心数据
-~/.openclaw/workspace/skills/oc-self-backup/scripts/restore.sh <备份文件>
+restore.sh <备份文件>
 
 # 如需对话历史
-~/.openclaw/workspace/skills/oc-self-backup/scripts/restore.sh --include-caution <备份文件>
+restore.sh --include-caution <备份文件>
 ```
 
 ### 5. 重新安装插件和 ClawdHub 技能
@@ -61,13 +61,8 @@ clawhub install <skill-name>
 ### 6. 验证还原
 
 ```bash
-# 检查 OpenClaw 状态
 openclaw status
-
-# 检查记忆文件
 cat ~/.openclaw/workspace/MEMORY.md
-
-# 检查技能
 ls ~/.agents/skills/
 ```
 
@@ -81,20 +76,8 @@ ls ~/.agents/skills/
 
 ## 故障排除
 
-### 对话历史无法读取
-
-- 检查版本是否一致
-- 检查 `agents/main/sessions/` 目录权限
-- 查看日志：`~/.openclaw/logs/`
-
-### 技能无法加载
-
-- 确认技能目录权限
-- 重新安装依赖：`clawhub install <skill>`
-- 检查 SKILL.md 格式
-
-### Gateway 无法启动
-
-- 运行：`openclaw doctor --fix`
-- 检查端口是否被占用
-- 查看日志：`openclaw logs`
+| 问题 | 解决方案 |
+|------|----------|
+| 对话历史无法读取 | 检查版本是否一致，检查目录权限 |
+| 技能无法加载 | 确认目录权限，重新安装依赖 |
+| Gateway 无法启动 | 运行 `openclaw doctor --fix`，检查端口 |
