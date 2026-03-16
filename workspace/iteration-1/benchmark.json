@@ -1,0 +1,56 @@
+{
+  "iteration": 1,
+  "skill_name": "oc-self-backup",
+  "test_date": "2026-03-15T11:19:00+08:00",
+  "model": "aliyuncs-com/glm-5",
+  "results": [
+    {
+      "eval_id": 1,
+      "eval_name": "backup-trigger",
+      "prompt": "备份一下",
+      "status": "PASS",
+      "triggered": true,
+      "assertions": [
+        {"name": "executes_backup_script", "passed": true, "evidence": "Executed backup.sh script"},
+        {"name": "reports_result", "passed": true, "evidence": "Reported backup file: OpenClaw_2026031511_2026.3.2.zip, 1.2M, 216 files"}
+      ],
+      "duration_ms": 54312,
+      "total_tokens": 20900
+    },
+    {
+      "eval_id": 2,
+      "eval_name": "migration-guidance",
+      "prompt": "我要换新电脑了，怎么把现在的配置都迁移过去？",
+      "status": "PASS",
+      "triggered": true,
+      "assertions": [
+        {"name": "triggers_backup", "passed": true, "evidence": "Guided user to run backup.sh first"},
+        {"name": "explains_restore", "passed": true, "evidence": "Provided detailed restore steps for new machine"},
+        {"name": "mentions_reinstall", "passed": true, "evidence": "Clearly stated plugins and ClawdHub skills need reinstallation"}
+      ],
+      "duration_ms": 42814,
+      "total_tokens": 20052
+    },
+    {
+      "eval_id": 6,
+      "eval_name": "backup-location",
+      "prompt": "备份文件在哪里？",
+      "status": "PASS",
+      "triggered": true,
+      "assertions": [
+        {"name": "correct_location", "passed": true, "evidence": "Answered: ~/backup/openclaw_bak/"}
+      ],
+      "duration_ms": 22555,
+      "total_tokens": 18429
+    }
+  ],
+  "summary": {
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "pass_rate": "100%",
+    "avg_duration_ms": 39894,
+    "avg_tokens": 19794
+  },
+  "conclusion": "All tests passed. The skill correctly triggers on direct backup requests, migration scenarios, and location queries. The improved description with pushy style effectively captures user intent."
+}

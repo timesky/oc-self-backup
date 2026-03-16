@@ -1,18 +1,25 @@
 #!/bin/zsh
-# OpenClaw Self Backup Script v1.0.0
+# OpenClaw Self Backup Script v1.1.0
 # 完整备份 OpenClaw 实例：配置、对话、记忆、技能
 #
 # 确保全新环境恢复时不丢失：
 # - 对话历史（agents/main/sessions/）
 # - 记忆系统（workspace/memory/, memory/main.sqlite）
 # - 技能（workspace/skills/, ~/.agents/skills/）
+#
+# 备份路径通过环境变量 OPENCLAW_BACKUP_PATH 配置
+# 运行 scripts/setup.sh 进行初始配置
+
+# 确保 PATH 包含基本命令（追加而非覆盖）
+export PATH="$PATH:/usr/bin:/bin:/usr/local/bin"
 
 set -e
 
 # ==================== 配置 ====================
 OPENCLAW_DIR="$HOME/.openclaw"
 AGENTS_SKILLS_DIR="$HOME/.agents/skills"
-BACKUP_BASE="$HOME/backup/openclaw_bak"
+# 优先使用环境变量，否则使用默认路径
+BACKUP_BASE="${OPENCLAW_BACKUP_PATH:-$HOME/backup/openclaw_bak}"
 LOCK_FILE="/tmp/openclaw_backup.lock"
 RETENTION_HOURS=36
 
@@ -96,6 +103,7 @@ do_backup() {
     
     log "开始备份 OpenClaw..."
     log "版本: $version"
+    log "备份路径: $BACKUP_BASE"
     log "目标: $backup_path"
     echo ""
     
@@ -402,7 +410,7 @@ main() {
     
     echo ""
     echo "════════════════════════════════════════════════════════════"
-    echo "  OpenClaw Self Backup v1.0.0"
+    echo "  OpenClaw Self Backup v1.1.0"
     echo "  完整备份：配置 · 对话 · 记忆 · 技能"
     echo "════════════════════════════════════════════════════════════"
     echo ""

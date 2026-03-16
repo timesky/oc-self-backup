@@ -1,17 +1,23 @@
 #!/bin/zsh
-# OpenClaw Self Restore Script v1.0.0
+# OpenClaw Self Restore Script v1.1.0
 # 还原 OpenClaw 备份
 #
 # 还原策略：
 # - 核心数据：直接还原（配置、记忆、技能）
 # - 谨慎数据：需 --include-caution 参数（对话历史、设备配对等）
+#
+# 备份路径通过环境变量 OPENCLAW_BACKUP_PATH 配置
+
+# 确保 PATH 包含基本命令（追加而非覆盖）
+export PATH="$PATH:/usr/bin:/bin:/usr/local/bin"
 
 set -e
 
 # ==================== 配置 ====================
 OPENCLAW_DIR="$HOME/.openclaw"
 AGENTS_SKILLS_DIR="$HOME/.agents/skills"
-BACKUP_BASE="$HOME/backup/openclaw_bak"
+# 优先使用环境变量，否则使用默认路径
+BACKUP_BASE="${OPENCLAW_BACKUP_PATH:-$HOME/backup/openclaw_bak}"
 TEMP_DIR=""
 
 # 获取当前 OpenClaw 版本
@@ -42,7 +48,7 @@ cleanup() {
 # 使用说明
 usage() {
     cat << EOF
-OpenClaw Self Restore v1.0.0
+OpenClaw Self Restore v1.1.0
 
 用法: restore.sh [选项] [备份文件]
 
@@ -57,6 +63,10 @@ OpenClaw Self Restore v1.0.0
   restore.sh --list-all                      # 列出所有版本的备份
   restore.sh OpenClaw_2026031311_2026.3.2.zip    # 还原核心数据
   restore.sh --include-caution OpenClaw_xxx.zip  # 还原核心数据 + 对话历史
+
+备份路径:
+  使用环境变量 OPENCLAW_BACKUP_PATH 指定
+  运行 scripts/setup.sh 进行配置
 
 还原内容:
   核心数据（默认还原）:
@@ -418,7 +428,7 @@ main() {
     
     echo ""
     echo "════════════════════════════════════════════════════════════"
-    echo "  OpenClaw Self Restore v1.0.0"
+    echo "  OpenClaw Self Restore v1.1.0"
     echo "════════════════════════════════════════════════════════════"
     echo ""
     log "开始还原流程..."
