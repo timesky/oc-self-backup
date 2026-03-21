@@ -1,5 +1,5 @@
 #!/bin/zsh
-# OpenClaw Self Restore Script v1.1.0
+# OpenClaw Self Restore Script v1.3.1
 # 还原 OpenClaw 备份
 #
 # 还原策略：
@@ -48,7 +48,7 @@ cleanup() {
 # 使用说明
 usage() {
     cat << EOF
-OpenClaw Self Restore v1.1.0
+OpenClaw Self Restore v1.3.1
 
 用法: restore.sh [选项] [备份文件]
 
@@ -305,11 +305,10 @@ do_restore() {
         log "  ✓ credentials/"
     fi
     
-    # agents_skills
-    if [ -d "$src_dir/agents_skills" ]; then
-        mkdir -p "$AGENTS_SKILLS_DIR"
-        cp -r "$src_dir/agents_skills/"* "$AGENTS_SKILLS_DIR/" 2>/dev/null || true
-        log "  ✓ agents_skills/ (已安装技能)"
+    # 技能清单
+    if [ -f "$src_dir/SKILLS_MANIFEST.json" ]; then
+        cp "$src_dir/SKILLS_MANIFEST.json" "$OPENCLAW_DIR/"
+        log "  ✓ SKILLS_MANIFEST.json"
     fi
     
     # 谨慎数据（可选）
@@ -355,7 +354,7 @@ do_restore() {
     echo "════════════════════════════════════════════════════════════"
     log "⚠️  注意：以下内容需要手动处理："
     log "  - extensions/ (插件需要重新安装)"
-    log "  - ClawdHub 技能需要重新安装: clawhub install <skill>"
+    log "  - 技能恢复请运行: scripts/restore-skills.sh SKILLS_MANIFEST.json"
     log "  - 配对的设备可能需要重新配对"
     echo "════════════════════════════════════════════════════════════"
     echo ""
@@ -428,7 +427,7 @@ main() {
     
     echo ""
     echo "════════════════════════════════════════════════════════════"
-    echo "  OpenClaw Self Restore v1.1.0"
+    echo "  OpenClaw Self Restore v1.3.1"
     echo "════════════════════════════════════════════════════════════"
     echo ""
     log "开始还原流程..."

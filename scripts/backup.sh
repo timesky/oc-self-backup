@@ -1,5 +1,5 @@
 #!/bin/zsh
-# OpenClaw Self Backup Script v1.1.0
+# OpenClaw Self Backup Script v1.3.1
 # 完整备份 OpenClaw 实例：配置、对话、记忆、技能
 #
 # 确保全新环境恢复时不丢失：
@@ -18,10 +18,14 @@ set -e
 # ==================== 配置 ====================
 OPENCLAW_DIR="$HOME/.openclaw"
 AGENTS_SKILLS_DIR="$HOME/.agents/skills"
+WORKSPACE_DIR="$OPENCLAW_DIR/workspace"
 # 优先使用环境变量，否则使用默认路径
 BACKUP_BASE="${OPENCLAW_BACKUP_PATH:-$HOME/backup/openclaw_bak}"
 LOCK_FILE="/tmp/openclaw_backup.lock"
 RETENTION_HOURS=36
+
+# ClawHub 下载 API
+CLAWHUB_DOWNLOAD_API="https://wry-manatee-359.convex.site/api/v1/download"
 
 # 统计变量
 STAT_FILES=0
@@ -82,6 +86,94 @@ count_files() {
     find "$dir" -type f 2>/dev/null | wc -l | tr -d ' '
 }
 
+# 生成技能清单
+generate_skills_manifest() {
+    local manifest_file="$1"
+    local clawhub_skills="[]"
+    local local_workspace_skills="[]"
+    local local_agents_skills="[]"
+    
+    # 读取 ClawHub lock.json
+    local lock_file="$WORKSPACE_DIR/.clawhub/lock.json"
+    if [ -f "$lock_file" ]; then
+        clawhub_skills=$(python3 -c "
+import json
+try:
+    lock = json.load(open('$lock_file'))
+    skills = lock.get('skills', {})
+    result = []
+    for slug, info in skills.items():
+        result.append({
+            'slug': slug,
+            'version': info.get('version', 'latest'),
+            'downloadUrl': 'https://wry-manatee-359.convex.site/api/v1/download?slug=' + slug
+        })
+    print(json.dumps(result))
+except:
+    print('[]')
+" 2>/dev/null || echo "[]")
+    fi
+    
+    # 扫描 workspace/skills 中的本地技能（非 ClawHub 安装的）
+    if [ -d "$WORKSPACE_DIR/skills" ]; then
+        local_ws_list="[]"
+        for skill_dir in "$WORKSPACE_DIR/skills"/*/; do
+            [ -d "$skill_dir" ] || continue
+            local skill_name=$(basename "$skill_dir")
+            # 跳过 ClawHub 安装的技能
+            if [ -d "$skill_dir/.clawhub" ]; then
+                continue
+            fi
+            # 这是本地技能
+            local_ws_list=$(python3 -c "
+import json
+skills = json.loads('$local_ws_list')
+skills.append({'name': '$skill_name', 'source': 'local', 'path': 'workspace/skills/$skill_name'})
+print(json.dumps(skills))
+" 2>/dev/null || echo "$local_ws_list")
+        done
+        local_workspace_skills="$local_ws_list"
+    fi
+    
+    # 扫描 ~/.agents/skills 中的本地技能（非 ClawHub 安装的）
+    if [ -d "$AGENTS_SKILLS_DIR" ]; then
+        local_ag_list="[]"
+        for skill_dir in "$AGENTS_SKILLS_DIR"/*/; do
+            [ -d "$skill_dir" ] || continue
+            local skill_name=$(basename "$skill_dir")
+            # 跳过 ClawHub 安装的技能
+            if [ -d "$skill_dir/.clawhub" ]; then
+                continue
+            fi
+            # 这是本地技能
+            local_ag_list=$(python3 -c "
+import json
+skills = json.loads('$local_ag_list')
+skills.append({'name': '$skill_name', 'source': 'local', 'path': '.agents/skills/$skill_name'})
+print(json.dumps(skills))
+" 2>/dev/null || echo "$local_ag_list")
+        done
+        local_agents_skills="$local_ag_list"
+    fi
+    
+    # 生成清单
+    python3 -c "
+import json
+manifest = {
+    'version': '1.0.0',
+    'generatedAt': '$(date -u +"%Y-%m-%dT%H:%M:%SZ")',
+    'clawhub': json.loads('$clawhub_skills'),
+    'localWorkspace': json.loads('$local_workspace_skills'),
+    'localAgents': json.loads('$local_agents_skills'),
+    'restoreCommands': {
+        'clawhub': 'curl -sL \"\$CLAWHUB_DOWNLOAD_API?slug=<slug>\" -o <slug>.zip && unzip <slug>.zip -d ~/.openclaw/workspace/skills/<slug> && clawhub install ~/.openclaw/workspace/skills/<slug>',
+        'local': '手动恢复：需要从备份或其他来源复制技能目录'
+    }
+}
+print(json.dumps(manifest, indent=2))
+" > "$manifest_file" 2>/dev/null
+}
+
 # 执行备份
 do_backup() {
     local version=$(get_openclaw_version)
@@ -135,23 +227,6 @@ do_backup() {
             log "  ✓ .evomap_node_id"
         fi
         
-        # 复制 skills（排除 ClawdHub 安装的）
-        local custom_skills=0
-        local clawhub_skills=0
-        if [ -d "$OPENCLAW_DIR/workspace/skills" ]; then
-            mkdir -p "$staging_dir/workspace/skills"
-            for skill_dir in "$OPENCLAW_DIR/workspace/skills"/*/; do
-                [ -d "$skill_dir" ] || continue
-                local skill_name=$(basename "$skill_dir")
-                if [ -d "$skill_dir/.clawhub" ]; then
-                    ((clawhub_skills++)) || true
-                else
-                    cp -r "$skill_dir" "$staging_dir/workspace/skills/"
-                    ((custom_skills++)) || true
-                fi
-            done
-        fi
-        
         # 复制 memory 目录（每日笔记）
         if [ -d "$OPENCLAW_DIR/workspace/memory" ]; then
             cp -r "$OPENCLAW_DIR/workspace/memory" "$staging_dir/workspace/"
@@ -162,8 +237,7 @@ do_backup() {
         find "$staging_dir/workspace" -name "*.log" -delete 2>/dev/null || true
         find "$staging_dir/workspace" -name ".DS_Store" -delete 2>/dev/null || true
         
-        log "  ✓ workspace/ ($workspace_files 文件, $custom_skills 自定义技能)"
-        [ $clawhub_skills -gt 0 ] && log "    (跳过 $clawhub_skills 个 ClawdHub 技能)"
+        log "  ✓ workspace/ ($workspace_files 文件)"
     fi
     
     # cron 定时任务
@@ -185,29 +259,19 @@ do_backup() {
         log "  ✓ credentials/"
     fi
     
-    # ==================== 已安装技能 ====================
+    # ==================== 技能清单 ====================
     log ""
-    log "📦 备份已安装技能..."
+    log "📦 生成技能清单..."
     
-    if [ -d "$AGENTS_SKILLS_DIR" ]; then
-        mkdir -p "$staging_dir/agents_skills"
-        local total_skills=0
-        local clawhub_installed=0
-        
-        for skill_dir in "$AGENTS_SKILLS_DIR"/*/; do
-            [ -d "$skill_dir" ] || continue
-            local skill_name=$(basename "$skill_dir")
-            
-            if [ -d "$skill_dir/.clawhub" ]; then
-                ((clawhub_installed++)) || true
-            else
-                cp -r "$skill_dir" "$staging_dir/agents_skills/"
-                ((total_skills++)) || true
-            fi
-        done
-        
-        log "  ✓ agents_skills/ ($total_skills 自定义技能)"
-        [ $clawhub_installed -gt 0 ] && log "    (跳过 $clawhub_installed 个 ClawdHub 技能)"
+    local skills_manifest="$staging_dir/SKILLS_MANIFEST.json"
+    if generate_skills_manifest "$skills_manifest"; then
+        local clawhub_count=$(python3 -c "import json; print(len(json.load(open('$skills_manifest')).get('clawhub', [])))" 2>/dev/null || echo "0")
+        local local_ws_count=$(python3 -c "import json; print(len(json.load(open('$skills_manifest')).get('localWorkspace', [])))" 2>/dev/null || echo "0")
+        local local_ag_count=$(python3 -c "import json; print(len(json.load(open('$skills_manifest')).get('localAgents', [])))" 2>/dev/null || echo "0")
+        log "  ✓ SKILLS_MANIFEST.json"
+        log "    ClawHub 技能: $clawhub_count 个"
+        log "    本地技能(workspace): $local_ws_count 个"
+        log "    本地技能(agents): $local_ag_count 个"
     fi
     
     # ==================== 谨慎数据（对话、记忆）====================
@@ -260,14 +324,15 @@ do_backup() {
     local failed=0
     local checked=0
     
-    for file in "$staging_dir"/*.json "$staging_dir"/**/*.json; do
+    # 使用 find 避免 glob 模式重复匹配
+    while IFS= read -r file; do
         [ -f "$file" ] || continue
         ((checked++)) || true
         if ! verify_json "$file"; then
             log "  ✗ JSON 验证失败: ${file#$staging_dir/}"
             ((failed++)) || true
         fi
-    done
+    done < <(find "$staging_dir" -name "*.json" -type f)
     
     if [ $failed -gt 0 ]; then
         log "  警告: $failed/$checked 个 JSON 文件验证失败"
@@ -276,19 +341,23 @@ do_backup() {
     fi
     
     # ==================== 创建备份元数据 ====================
-    local custom_workspace_skills=""
-    local custom_agents_skills=""
-    
-    [ -d "$staging_dir/workspace/skills" ] && custom_workspace_skills=$(ls "$staging_dir/workspace/skills" 2>/dev/null | tr '\n' ',' | sed 's/,$//')
-    [ -d "$staging_dir/agents_skills" ] && custom_agents_skills=$(ls "$staging_dir/agents_skills" 2>/dev/null | tr '\n' ',' | sed 's/,$//')
-    
     # 统计会话数
     local session_count=0
     [ -d "$caution_dir/agents/main" ] && session_count=$(ls "$caution_dir/agents/main"/*.jsonl 2>/dev/null | wc -l | tr -d ' ')
     
+    # 统计技能清单
+    local clawhub_count=0
+    local local_ws_count=0
+    local local_ag_count=0
+    if [ -f "$staging_dir/SKILLS_MANIFEST.json" ]; then
+        clawhub_count=$(python3 -c "import json; print(len(json.load(open('$staging_dir/SKILLS_MANIFEST.json')).get('clawhub', [])))" 2>/dev/null || echo "0")
+        local_ws_count=$(python3 -c "import json; print(len(json.load(open('$staging_dir/SKILLS_MANIFEST.json')).get('localWorkspace', [])))" 2>/dev/null || echo "0")
+        local_ag_count=$(python3 -c "import json; print(len(json.load(open('$staging_dir/SKILLS_MANIFEST.json')).get('localAgents', [])))" 2>/dev/null || echo "0")
+    fi
+    
     cat > "$staging_dir/BACKUP_INFO.json" << EOF
 {
-    "backupVersion": "1.0.0",
+    "backupVersion": "1.1.0",
     "backupType": "oc-self-backup",
     "openclawVersion": "$version",
     "agentName": "$agent_name",
@@ -297,17 +366,20 @@ do_backup() {
     "platform": "$(uname -s)",
     "hasCautionData": true,
     "sessionCount": $session_count,
-    "customWorkspaceSkills": "$custom_workspace_skills",
-    "customAgentsSkills": "$custom_agents_skills",
+    "skillsManifest": {
+        "clawhub": $clawhub_count,
+        "localWorkspace": $local_ws_count,
+        "localAgents": $local_ag_count
+    },
     "backupContents": {
-        "core": ["openclaw.json", "workspace/", "cron/", "identity/", "credentials/", "agents_skills/"],
+        "core": ["openclaw.json", "workspace/", "cron/", "identity/", "credentials/", "SKILLS_MANIFEST.json"],
         "caution": ["agents/main/sessions/", "memory/", "devices/", "subagents/"],
-        "excluded": ["extensions/", "completions/", "logs/", "browser/", "canvas/", "delivery-queue/", "clawhub-skills/"]
+        "excluded": ["extensions/", "completions/", "logs/", "browser/", "canvas/", "delivery-queue/"]
     },
     "restoreNotes": {
         "sessions": "对话历史需要 --include-caution 参数恢复",
         "extensions": "插件需要重新安装: openclaw install <plugin>",
-        "clawhubSkills": "ClawdHub 技能需要重新安装: clawhub install <skill>"
+        "skills": "技能从 SKILLS_MANIFEST.json 恢复，详见 restore-skills.sh"
     }
 }
 EOF

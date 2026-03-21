@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-03-21
+
+### Fixed
+
+- 修复 backup.sh 中 JSON 验证循环重复匹配根目录文件的问题
+- 使用 `find` 命令替代 glob 模式 `**/*.json` 避免重复验证
+
+### Added
+
+- 添加完整的 evals.json 测试用例
+- 添加脚本功能测试报告
+
+## [1.3.0] - 2026-03-16
+
+### Changed
+
+- **技能备份策略重构**：不再硬 copy 技能文件，改为生成技能清单
+  - 新增 `scripts/restore-skills.sh` 从清单恢复技能
+  - 清单格式：`SKILLS_MANIFEST.json` 包含 ClawHub 和本地技能信息
+
+### Added
+
+- ClawHub 技能备份：记录 slug + version + downloadUrl
+- 本地技能备份：记录名称 + 路径，提示手动恢复
+- 技能恢复预览模式：`--dry-run` 参数
+
+### Benefits
+
+- 备份文件更小
+- 绕过 ClawHub CLI 限流
+- 版本可追溯
+
 ## [1.2.0] - 2026-03-16
 
 ### Added
